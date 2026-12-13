@@ -1,0 +1,3 @@
+Start -> PI(3)
+Seed() -> [ T(2 0 0) I(Cube gold 1) ] R(30,2)
+PI(n) n: R(. 1) .

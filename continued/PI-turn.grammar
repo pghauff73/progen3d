@@ -1,0 +1,7 @@
+# PaperScript 5 · named folds
+Start -> FoldV3
+# Seed() v1
+FoldV1 -> [ T(2 0 0) I(Cube gold 1) ] A(30 2)
+# PI() v1
+FoldV2 -> A(30 2) FoldV1 A(30 2) FoldV1 A(30 2) FoldV1
+FoldV3 -> FoldV2

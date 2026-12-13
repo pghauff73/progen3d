@@ -1,3 +1,4 @@
+#include "DesktopEditorLease.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -12059,7 +12060,20 @@ void draw_editor_workspace_content(EditorWorkspaceSession &workspace_session,
 	                                ImGuiWindowFlags_NoSavedSettings;
 	ImGui::Begin("Progen3d", nullptr, window_flags);
 
-	if (workspace_session.layout.preview_fullscreen) {
+	static DesktopEditorLease lease;
+	const bool readOnly = !lease.mayEdit();
+	if (readOnly) {
+		if (ImGui::Button("Open model...")) {
+			request_document_replacement(&workspace_session, DocumentReplacementAction::OpenLocalDocument);
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Copy grammar")) {
+			ImGui::SetClipboardText(workspace_session.document.source_text.c_str());
+		}
+		ImGui::SameLine();
+		ImGui::TextWrapped("Preview only  |  Activate at progen3d.com/activation.html then run ./activate in the release folder");
+	}
+	if (readOnly || workspace_session.layout.preview_fullscreen) {
 		begin_surface("PreviewRegionFullScreen", ImVec2(0.0f, 0.0f));
 		scene_preview_panel.draw(workspace_session, delta_seconds);
 		end_surface();

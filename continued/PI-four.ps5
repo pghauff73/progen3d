@@ -1,0 +1,6 @@
+Start -> PI() : ....
+
+PI()-> [
+    DSX(2 1 1)
+    I( Cube gold 1)
+]

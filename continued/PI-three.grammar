@@ -1,0 +1,6 @@
+# PaperScript 5 · named folds
+Start -> FoldV2
+# PI() v1
+FoldV1 -> [ DSX(2 1 1) I(Cube gold 1) ]
+# PI() v2
+FoldV2 -> FoldV1 T(1.5 0 0) FoldV1 T(1.5 0 0) FoldV1 T(1.5 0 0)
