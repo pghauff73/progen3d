@@ -1052,3 +1052,5 @@ Do not use retained object files as build evidence after changing public headers
 ## License
 
 Use and redistribution are governed by the license and notices included with this repository and its vendored dependencies.
+
+[Continued operator and native examples](CONTINUED_OPERATOR.md)

@@ -26,6 +26,7 @@
 #include <iostream>
 #include "Scope.h"
 #include "grammar.h"
+#include "grammar/service/ContinuedGrammarLowering.h"
 #include "GrammarRuntime.h"
 #include "Solution.h"
 #include "grammar/model/AxialProfileDescriptorSyntax.h"
@@ -5222,6 +5223,42 @@ void GrammarDocument::clearParsedState()
 	clearGrammarRuntimeVariableSnapshots(this);
 }
 
+// Measure in an isolated native scene. The caller's seed, display scene and
+// original lines must survive both a successful probe and a rejected shape.
+namespace {
+class ContinuationMeasurement {
+public:
+    explicit ContinuationMeasurement(GrammarDocument &document) : source(document) {}
+
+    double operator()(const std::string &text) const {
+        struct RandomSnapshot {
+            std::mt19937_64 saved = grammar_rng;
+            ~RandomSnapshot() { grammar_rng = saved; }
+        } random;
+        GrammarDocument probe;
+        setGrammarEvaluationTime(&probe, getGrammarEvaluationTime(&source));
+        setGrammarEvaluationDiagnosticsQuiet(&probe, true);
+        probe.loadFromSourceText(text, source.input_name);
+        if (!probe.error_details.empty()) throw std::invalid_argument(probe.error_details.front().message);
+        probe.addContext();
+        probe.context->genPrimitives();
+        // The final document performs full scene and solid-integrity checks.
+        for (auto *action : probe.tokens_new) {
+            if (action) action->performAction(probe.context);
+            if (!probe.error_details.empty()) throw std::invalid_argument(probe.error_details.front().message);
+        }
+        const auto &matrix = probe.context->getCurrentScope()->getTransform();
+        if (matrix != glm::mat4(1.0f)) return 0;
+        const auto bounds = probe.context->getSceneBounds();
+        if (!bounds.valid || !(bounds.max.x > bounds.min.x))
+            throw std::invalid_argument("No measurable local X extent.");
+        return static_cast<double>(bounds.max.x) - bounds.min.x;
+    }
+private:
+    GrammarDocument &source;
+};
+} // namespace
+
 void GrammarDocument::rebuildFromLines(const std::string &success_message)
 {
 	const bool quiet_diagnostics = grammarEvaluationDiagnosticsQuiet(this);
@@ -5230,7 +5267,22 @@ void GrammarDocument::rebuildFromLines(const std::string &success_message)
 	// executable token stream, and certainly before recursive expansion begins.
 	const bool source_structure_valid = validate_source_structure_before_expansion(this);
 	if(source_structure_valid){
-		parse_rule_lines_into_grammar(this, build_logical_rules(lines));
+		if (continuation::ContinuedGrammarLowering::accepts(lines)) {
+            continuation::ContinuedGrammarLowering lowering{ContinuationMeasurement(*this)};
+            try {
+                auto expanded = lowering.lower(lines);
+                parse_rule_lines_into_grammar(this, build_logical_rules(expanded));
+            } catch (const std::exception &failure) {
+                GrammarDiagnostic issue;
+                issue.line = lowering.diagnosticLine();
+                issue.end_column = 1;
+                issue.message = std::string("Continued operator: ") + failure.what();
+                report_grammar_issue(this, issue);
+                return;
+            }
+        } else {
+            parse_rule_lines_into_grammar(this, build_logical_rules(lines));
+        }
 
 		// Ensure "Start" rule is first if it exists.
 		ensure_start_rule_is_first();
