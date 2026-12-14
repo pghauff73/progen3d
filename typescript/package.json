@@ -1,0 +1,15 @@
+{
+  "name": "progen3d-spatial-bridge",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test test.mjs",
+    "check": "tsc && npm test"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
