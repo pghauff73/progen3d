@@ -84,6 +84,25 @@ Capture deterministic preview evidence from a local grammar:
 
 `--visual-test` includes the normal smoke gate. `--capture-preview` writes the resolved preview framebuffer as a top-left-oriented binary PPM image.
 
+## Pointer-independent preview captures
+
+Both `--visual-test` and `--capture-preview <file>` disable ImGui mouse input for the
+automated run. A pointer over the preview can otherwise add an outline to the
+captured geometry. Ordinary editor sessions retain mouse picking and highlighting.
+
+On Linux, run `make preview-pointer-check` with Python 3, Pillow, libX11,
+Mesa software rendering, Xvfb, xvfb-run and xauth installed. The check opens its
+own private display, loads the separated elbows and compares the complete RGB
+image at the centre, the corner and the centre again. It also exercises the
+capture shorthand. It requires a 1600 × 1000 display and a 1140 × 639 preview.
+When the layout changes, recheck that the centre still hits the right elbow
+on an unpatched build before revising the fixture.
+
+CI uses Mesa version overrides for this software test because the editor requests
+OpenGL 4.6. Keep the overrides local to the test process. A passing result checks
+pointer independence on one renderer. It gives no hardware qualification.
+Review existing snapshots for hover outlines before changing expected images.
+
 ## Startup Document
 
 Open a specific local grammar when the editor starts:

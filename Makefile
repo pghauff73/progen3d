@@ -550,6 +550,10 @@ build/airflow-test: tests/airflow_test.cpp $(FORM_STUDY_OBJS)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $< $(FORM_STUDY_OBJS) $(LIBS) -o $@
 
+.PHONY: preview-pointer-check
+preview-pointer-check: $(TARGET)
+	python3 -B tools/preview/check_pointer.py ./$(TARGET)
+
 .PHONY: airflow-check
 airflow-check: build/airflow-test
 	./build/airflow-test

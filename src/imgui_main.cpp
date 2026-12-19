@@ -12460,6 +12460,11 @@ int Progen3dEditorApplication::run()
 		set_auth_feedback(&app_state, firebase_init_error, true);
 	}
 
+	// An unattended capture must not depend on which preview object is under the cursor.
+	if (launch_options_.visualTestRequested()) {
+		ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NoMouse;
+	}
+
 	auto render_editor_frame = [&](float delta_seconds) {
 		glfwPollEvents();
 		process_completed_regeneration(&app_state);
@@ -12697,6 +12702,10 @@ int Progen3dEditorApplication::run()
 			}
 
 			if (application_exit_code == 0 && launch_options_.visualTestRequested()) {
+				std::ostringstream driver;
+				driver << "PREVIEW_DRIVER " << glGetString(GL_VENDOR) << " | "
+				       << glGetString(GL_RENDERER) << " | " << glGetString(GL_VERSION);
+				debugout(driver.str());
 			if (launch_options_.previewCapturePath().empty()) {
 				errorout(
 					"PROGEN3D_GUI_VISUAL_TEST_FAILED: --visual-test requires --capture-preview <path>");

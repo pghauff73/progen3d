@@ -17,8 +17,16 @@ jobs:
           sudo apt-get install -y build-essential pkg-config libglfw3-dev libgl1-mesa-dev \
             libglm-dev libeigen3-dev libcurl4-openssl-dev libssl-dev libdbus-1-dev \
             libjsoncpp-dev libxml2-dev libx11-dev libxi-dev libxrandr-dev libxext-dev \
-            libxrender-dev libxinerama-dev libxcursor-dev
+            libxrender-dev libxinerama-dev libxcursor-dev \
+            xvfb xauth libgl1-mesa-dri python3-pil
       - name: Check mesh and energy diagnostics
         run: make solid-integrity-check spatial-energy-check
       - name: Build editor and check airflow
         run: make -j2 all airflow-check
+      - name: Check unattended preview captures on a private display
+        timeout-minutes: 5
+        env:
+          # Xvfb uses Mesa software rendering. This tests UI input isolation only.
+          MESA_GL_VERSION_OVERRIDE: "4.6"
+          MESA_GLSL_VERSION_OVERRIDE: "460"
+        run: make preview-pointer-check
