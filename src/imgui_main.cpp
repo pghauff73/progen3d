@@ -4637,7 +4637,10 @@ bool draw_preview_view_cube(const ImRect &preview_rect, bool *capture_pointer)
 		          return faces[lhs].depth < faces[rhs].depth;
 	          });
 
-	const bool cube_hovered = ImGui::IsMouseHoveringRect(cube_rect.Min, cube_rect.Max);
+	// Raw rectangle tests bypass the window hover checks disabled by NoMouse.
+	const bool cube_hovered =
+		(ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_NoMouse) == 0 &&
+		ImGui::IsMouseHoveringRect(cube_rect.Min, cube_rect.Max);
 	if (capture_pointer != nullptr) {
 		*capture_pointer = cube_hovered;
 	}
@@ -12460,6 +12463,11 @@ int Progen3dEditorApplication::run()
 		set_auth_feedback(&app_state, firebase_init_error, true);
 	}
 
+	// An unattended capture must not depend on which preview object is under the cursor.
+	if (launch_options_.visualTestRequested()) {
+		ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NoMouse;
+	}
+
 	auto render_editor_frame = [&](float delta_seconds) {
 		glfwPollEvents();
 		process_completed_regeneration(&app_state);
@@ -12697,6 +12705,10 @@ int Progen3dEditorApplication::run()
 			}
 
 			if (application_exit_code == 0 && launch_options_.visualTestRequested()) {
+				std::ostringstream driver;
+				driver << "PREVIEW_DRIVER " << glGetString(GL_VENDOR) << " | "
+				       << glGetString(GL_RENDERER) << " | " << glGetString(GL_VERSION);
+				debugout(driver.str());
 			if (launch_options_.previewCapturePath().empty()) {
 				errorout(
 					"PROGEN3D_GUI_VISUAL_TEST_FAILED: --visual-test requires --capture-preview <path>");

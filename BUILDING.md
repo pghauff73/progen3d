@@ -84,6 +84,31 @@ Capture deterministic preview evidence from a local grammar:
 
 `--visual-test` includes the normal smoke gate. `--capture-preview` writes the resolved preview framebuffer as a top-left-oriented binary PPM image.
 
+## Pointer-independent preview captures
+
+Both `--visual-test` and `--capture-preview <file>` disable ImGui mouse input for the
+automated run. A pointer over the preview can otherwise add an outline to the
+captured geometry. A click on the orientation cube can also change the camera
+during export. Ordinary editor sessions retain picking, highlighting and cube clicks.
+
+On Linux, run `make preview-pointer-check` with Python 3, Pillow, libX11, libXtst,
+Mesa software rendering, Xvfb, xvfb-run and xauth installed. The check opens its
+own private display, loads the separated elbows and compares the complete RGB
+image at the centre, the corner and the centre again. It also exercises the
+capture shorthand. A fifth run clicks the cube on the private Xvfb display using
+XTEST. Each run must preserve the requested isometric angles within 0.001°.
+A late click can change the reported camera even when the saved pixels match.
+
+The test uses a 1600 × 1000 display and a 1140 × 639 preview. When the layout
+changes, verify that removing the hover guard exposes the right elbow at the
+centre and that removing only the cube guard changes the camera at (1088, 150).
+The coordinates alone cannot guarantee that either control was hit.
+
+CI uses Mesa version overrides for this software test because the editor requests
+OpenGL 4.6. Keep the overrides local to the test process. A passing result checks
+pointer independence on one renderer. It gives no hardware qualification.
+Review existing snapshots for hover outlines before changing expected images.
+
 ## Startup Document
 
 Open a specific local grammar when the editor starts:
