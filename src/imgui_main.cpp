@@ -4637,7 +4637,10 @@ bool draw_preview_view_cube(const ImRect &preview_rect, bool *capture_pointer)
 		          return faces[lhs].depth < faces[rhs].depth;
 	          });
 
-	const bool cube_hovered = ImGui::IsMouseHoveringRect(cube_rect.Min, cube_rect.Max);
+	// Raw rectangle tests bypass the window hover checks disabled by NoMouse.
+	const bool cube_hovered =
+		(ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_NoMouse) == 0 &&
+		ImGui::IsMouseHoveringRect(cube_rect.Min, cube_rect.Max);
 	if (capture_pointer != nullptr) {
 		*capture_pointer = cube_hovered;
 	}

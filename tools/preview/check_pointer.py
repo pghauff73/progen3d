@@ -1,12 +1,15 @@
-"""Check that --visual-test ignores mouse hover. Requires Linux, xvfb-run and Pillow."""
+"""Check unattended hover and cube clicks with Linux, xvfb-run, XTEST and Pillow."""
 from pathlib import Path
 import argparse
 import ctypes as c
 import hashlib
+import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
+import time
 
 from PIL import Image
 
@@ -27,19 +30,56 @@ def move_test_pointer(library, display, x, y):
         raise RuntimeError("Could not position the private display pointer")
 
 
-def capture(editor, scene, directory, explicit):
+def click_during_capture(command, directory, library, display):
+    # Repeat across startup and the short capture window on our private X server.
+    xtest = c.CDLL('libXtst.so.6')
+    xtest.XTestFakeButtonEvent.argtypes = [c.c_void_p, c.c_uint, c.c_int, c.c_ulong]
+    library.XSync.argtypes = [c.c_void_p, c.c_int]
+    with tempfile.TemporaryFile(mode='w+t') as log, subprocess.Popen(
+            command, cwd=directory, stdout=log, stderr=subprocess.STDOUT) as child:
+        deadline = time.monotonic() + 120
+        clicks = 0
+        try:
+            while child.poll() is None:
+                if time.monotonic() >= deadline:
+                    raise subprocess.TimeoutExpired(command, 120)
+                for down, duration in ((1, 0.022), (0, 0.026)):
+                    if not xtest.XTestFakeButtonEvent(display, 1, down, 0):
+                        raise RuntimeError("XTEST could not send a button event")
+                    library.XSync(display, 0)
+                    time.sleep(duration)
+                clicks += 1
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait()
+        if not clicks:
+            raise RuntimeError("No cube clicks sent")
+        log.seek(0)
+        return child.returncode, log.read()
+
+
+def capture(editor, scene, directory, explicit, mouse=None):
     target = directory / 'frame.ppm'
     command = [str(editor), '--open', str(scene), '--preview-isometric',
                '--preview-fit-extents']
     if explicit:
         command.append('--visual-test')
     command.extend(['--capture-preview', str(target)])
-    result = subprocess.run(command, cwd=directory, capture_output=True, text=True, timeout=120)
-    log = result.stdout + result.stderr
-    if (result.returncode or 'PROGEN3D_GUI_VISUAL_CAPTURE_PASSED' not in log
+    if mouse:
+        status, log = click_during_capture(command, directory, *mouse)
+    else:
+        result = subprocess.run(command, cwd=directory, capture_output=True, text=True, timeout=120)
+        status, log = result.returncode, result.stdout + result.stderr
+    if (status or 'PROGEN3D_GUI_VISUAL_CAPTURE_PASSED' not in log
             or 'PROGEN3D_GUI_FIT_EXTENTS_PASSED' not in log or 'OpenGL error' in log
             or 'Loaded startup document: ' + str(scene) not in log):
         raise RuntimeError(log[-2400:])
+    views = re.findall(r'^PROGEN3D_GUI_VIEW_PASSED name=isometric azimuth=(\S+) elevation=(\S+)',
+                       log, re.MULTILINE)
+    if (len(views) != 1 or not math.isclose(float(views[0][0]), -45, abs_tol=0.001)
+            or not math.isclose(float(views[0][1]), 35.2644, abs_tol=0.001)):
+        raise RuntimeError(f"Unexpected isometric camera {views}")
     drivers = [line for line in log.splitlines() if line.startswith('PREVIEW_DRIVER ')]
     if len(drivers) != 1 or not drivers[0].split(maxsplit=1)[1:]:
         raise RuntimeError("Expected one renderer identification line")
@@ -62,12 +102,16 @@ def isolated_check(editor, scene):
         raise RuntimeError("Could not open the private test display")
     captures = []
     try:
-        trials = [(800, 500, True), (1, 1, True), (800, 500, True), (800, 500, False)]
-        for x, y, explicit in trials:
+        trials = [(800, 500, True, False), (1, 1, True, False), (800, 500, True, False),
+                  (800, 500, False, False), (1088, 150, True, True)]
+        for x, y, explicit, click in trials:
             move_test_pointer(library, display, x, y)
             with tempfile.TemporaryDirectory() as directory:
-                driver, rgb = capture(editor, scene, Path(directory), explicit)
+                mouse = (library, display) if click else None
+                driver, rgb = capture(editor, scene, Path(directory), explicit, mouse)
             mode = '--visual-test' if explicit else '--capture-preview'
+            if click:
+                mode += ' cube-click'
             print(driver, mode, (x, y), hashlib.sha256(rgb).hexdigest(), flush=True)
             captures.append((driver, rgb))
     finally:
@@ -80,7 +124,7 @@ def isolated_check(editor, scene):
         if rgb != reference:
             changed = sum(rgb[i:i+3] != reference[i:i+3] for i in range(0, len(rgb), 3))
             raise SystemExit(f"Capture {index} differs from capture 1 at {changed} pixels")
-    print("PASS — identical renderer and RGB across all four captures")
+    print("PASS — isometric camera, identical renderer and RGB across all five captures")
 
 
 if __name__ == '__main__':

@@ -18,7 +18,7 @@ jobs:
             libglm-dev libeigen3-dev libcurl4-openssl-dev libssl-dev libdbus-1-dev \
             libjsoncpp-dev libxml2-dev libx11-dev libxi-dev libxrandr-dev libxext-dev \
             libxrender-dev libxinerama-dev libxcursor-dev \
-            xvfb xauth libgl1-mesa-dri python3-pil
+            xvfb xauth libxtst6 libgl1-mesa-dri python3-pil
       - name: Check mesh and energy diagnostics
         run: make solid-integrity-check spatial-energy-check
       - name: Build editor and check airflow
